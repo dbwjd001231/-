@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2학년 세종반 선발 및 성적 종합 산출 시스템</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Pretendard / Inter 폰트 로드 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 인쇄 시 불필요한 요소 숨김 */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            body {
+                background-color: white !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-indigo-900 text-white shadow-lg no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-400 text-indigo-950 p-2.5 rounded-xl font-bold shadow-inner">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">2학년 세종반 선발 시스템</h1>
+                    <p class="text-indigo-200 text-xs sm:text-sm">1년간 모의고사 및 내신 성적 종합 산출 · 상위 20명 자동 선발</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="generateSampleData(150)" class="px-3.5 py-2 bg-indigo-700 hover:bg-indigo-600 text-white text-sm font-medium rounded-lg transition shadow-sm flex items-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    샘플 150명 생성
+                </button>
+                <button onclick="openBulkModal()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium rounded-lg transition shadow-sm flex items-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    엑셀/CSV 일괄 입력
+                </button>
+                <button onclick="clearAllData()" class="px-3.5 py-2 bg-rose-600/90 hover:bg-rose-600 text-white text-sm font-medium rounded-lg transition shadow-sm">
+                    초기화
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 알림 메시지 토스트 -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform transition-all duration-300 translate-y-20 opacity-0 pointer-events-none">
+        <div class="bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700">
+            <span id="toast-icon" class="text-emerald-400">✔</span>
+            <span id="toast-message" class="text-sm font-medium">알림 메시지</span>
+        </div>
+    </div>
+
+    <!-- 메인 컨테이너 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 1. 성적 반영 비율(가중치) 설정 및 요약 대시보드 -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 no-print">
+            <!-- 가중치 설정 카드 -->
+            <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                            1년 성적 반영 비율 설정 (100점 만점 환산)
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">내신(1·2학기 평균)과 모의고사(3·6·9·10월 평균)의 반영 비율을 조절하면 순위가 실시간 재계산됩니다.</p>
+                    </div>
+                    <div id="weight-status" class="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 self-start sm:self-auto">
+                        합계: 100% (정상)
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <!-- 내신 비율 -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between items-center mb-2">
+                            <label for="naesin-weight" class="font-semibold text-sm text-slate-700">1년 내신 성적 반영률 (5등급제)</label>
+                            <span class="text-indigo-700 font-bold text-lg"><span id="naesin-weight-val">80</span>%</span>
+                        </div>
+                        <input type="range" id="naesin-weight" min="0" max="100" value="80" oninput="syncWeights('naesin')" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                        <div class="mt-3 text-xs text-slate-500 space-y-1">
+                            <p>• 1학기 + 2학기 평균 등급(1.00~5.00등급) 기반</p>
+                            <p>• 환산 기준: 1등급=100점, 2등급=90점, 3등급=80점, 4등급=70점, 5등급=60점</p>
+                        </div>
+                    </div>
+
+                    <!-- 모의고사 비율 -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                        <div class="flex justify-between items-center mb-2">
+                            <label for="mock-weight" class="font-semibold text-sm text-slate-700">1년 모의고사 반영률</label>
+                            <span class="text-amber-600 font-bold text-lg"><span id="mock-weight-val">20</span>%</span>
+                        </div>
+                        <input type="range" id="mock-weight" min="0" max="100" value="20" oninput="syncWeights('mock')" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                        <div class="mt-3 text-xs text-slate-500 space-y-1">
+                            <p>• 3월, 6월, 9월, 10월 모의고사 백분위/환산 평균</p>
+                            <p>• 미응시 시험 제외 후 응시 횟수 평균 자동 계산</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 세부 학기/월별 가중치 안내 및 동점자 기준 -->
+                <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold text-slate-700">동점자 처리 기준:</span>
+                        <select id="tie-breaker" onchange="recalculateAndRender()" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="naesin">1순위: 내신 성적 우수자 우선</option>
+                            <option value="mock">1순위: 모의고사 성적 우수자 우선</option>
+                            <option value="sem2">1순위: 2학기 내신(최근 성적) 우수자 우선</option>
+                        </select>
+                    </div>
+                    <span class="text-slate-400">* 상위 1위 ~ 20위까지 '세종반' 합격 처리</span>
+                </div>
+            </div>
+
+            <!-- 현황 요약 카드 -->
+            <div class="bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl shadow-sm p-5 sm:p-6 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-sm font-semibold text-indigo-200 uppercase tracking-wider">선발 현황 요약</h2>
+                    <div class="mt-4 grid grid-cols-2 gap-4">
+                        <div class="bg-white/10 backdrop-blur-sm rounded-xl p-3.5">
+                            <p class="text-xs text-indigo-200">2학년 전체 인원</p>
+                            <p class="text-2xl font-bold mt-1"><span id="total-students">0</span><span class="text-sm font-normal ml-1">명</span></p>
+                        </div>
+                        <div class="bg-amber-400/20 border border-amber-400/30 rounded-xl p-3.5">
+                            <p class="text-xs text-amber-200">세종반 선발 정원</p>
+                            <p class="text-2xl font-bold text-amber-300 mt-1"><span id="sejong-count">0</span><span class="text-sm font-normal ml-1">/ 20명</span></p>
+                        </div>
+                    </div>
+                    <div class="mt-4 bg-white/5 rounded-xl p-3.5 space-y-2">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">세종반 커트라인 (20위 점수)</span>
+                            <span id="cutoff-score" class="font-bold text-amber-300">- 점</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">세종반 평균 종합점수</span>
+                            <span id="sejong-avg-score" class="font-bold text-emerald-300">- 점</span>
+                        </div>
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">차점자 (21위 예비 1번)</span>
+                            <span id="runner-up" class="font-medium text-slate-200">-</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/10 flex gap-2">
+                    <button onclick="exportSejongCSV()" class="flex-1 py-2.5 bg-amber-400 hover:bg-amber-300 text-indigo-950 font-bold text-xs sm:text-sm rounded-xl transition shadow flex items-center justify-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        세종반 명단 다운로드
+                    </button>
+                    <button onclick="window.print()" class="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-medium text-xs sm:text-sm rounded-xl transition" title="인쇄하기">
+                        인쇄
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 개별 학생 성적 추가 폼 (접기/펼치기 가능) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden no-print">
+            <button onclick="toggleAddForm()" class="w-full px-5 py-4 flex items-center justify-between bg-slate-50/70 hover:bg-slate-100/70 transition text-left">
+                <div class="flex items-center gap-2">
+                    <span class="bg-indigo-100 text-indigo-700 p-1.5 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                    </span>
+                    <span class="font-bold text-slate-800 text-sm sm:text-base">개별 학생 성적 추가 / 수정</span>
+                </div>
+                <span id="add-form-arrow" class="text-slate-400 text-xs font-medium">펼치기 ▼</span>
+            </button>
+            <div id="add-form-container" class="hidden p-5 border-t border-slate-100">
+                <form id="student-form" onsubmit="handleAddStudent(event)" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">반</label>
+                        <input type="number" id="in-class" min="1" max="20" required placeholder="예: 3" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">번호</label>
+                        <input type="number" id="in-num" min="1" max="50" required placeholder="예: 12" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">이름</label>
+                        <input type="text" id="in-name" required placeholder="홍길동" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-indigo-700 mb-1">1학기 등급(1~5)</label>
+                        <input type="number" id="in-naesin1" step="0.01" min="1" max="5" required placeholder="1.45" class="w-full px-3 py-2 text-sm border border-indigo-200 bg-indigo-50/30 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-indigo-700 mb-1">2학기 등급(1~5)</label>
+                        <input type="number" id="in-naesin2" step="0.01" min="1" max="5" required placeholder="1.30" class="w-full px-3 py-2 text-sm border border-indigo-200 bg-indigo-50/30 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-700 mb-1">3월 모의(100)</label>
+                        <input type="number" id="in-mock3" step="0.01" min="0" max="100" placeholder="92.0" class="w-full px-3 py-2 text-sm border border-amber-200 bg-amber-50/30 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-700 mb-1">6월 모의(100)</label>
+                        <input type="number" id="in-mock6" step="0.01" min="0" max="100" placeholder="94.5" class="w-full px-3 py-2 text-sm border border-amber-200 bg-amber-50/30 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-700 mb-1">9·10월 평균(100)</label>
+                        <input type="number" id="in-mock910" step="0.01" min="0" max="100" placeholder="95.0" class="w-full px-3 py-2 text-sm border border-amber-200 bg-amber-50/30 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    </div>
+                    <div class="col-span-2 sm:col-span-4 lg:col-span-1">
+                        <button type="submit" class="w-full py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-lg transition shadow-sm">
+                            저장하기
+                        </button>
+                    </div>
+                </form>
+                <p class="text-xs text-slate-400 mt-2">* 동일한 반과 번호를 입력하면 기존 학생 성적이 업데이트됩니다. 내신은 5등급제 평균 등급(1.00~5.00), 모의고사는 100점 만점 기준 점수를 입력하세요.</p>
+            </div>
+        </section>
+
+        <!-- 3. 탭 네비게이션 및 검색 필터 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+                <!-- 뷰 전환 탭 -->
+                <div class="flex bg-slate-100 p-1 rounded-xl self-start">
+                    <button id="tab-sejong" onclick="switchTab('sejong')" class="px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-indigo-900 shadow-sm flex items-center gap-1.5">
+                        <span>👑 세종반 합격자 (상위 20명)</span>
+                    </button>
+                    <button id="tab-all" onclick="switchTab('all')" class="px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900">
+                        전체 석차 연명부
+                    </button>
+                </div>
+
+                <!-- 검색 및 반 필터 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="filter-class" onchange="renderTable()" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="all">전체 반 보기</option>
+                    </select>
+                    <div class="relative flex-grow sm:flex-grow-0">
+                        <input type="text" id="search-input" onkeyup="renderTable()" placeholder="학생 이름 또는 학번 검색..." class="w-full sm:w-56 pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400 absolute left-3 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 인쇄용 제목 -->
+            <div class="hidden print-only p-6 text-center border-b">
+                <h1 class="text-2xl font-bold">2학년 세종반 선발 결과 명단 (상위 20위)</h1>
+                <p class="text-sm text-slate-600 mt-1" id="print-subtitle">1년 내신 및 모의고사 종합 성적 산출 결과</p>
+            </div>
+
+            <!-- 성적 테이블 영역 -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                            <th class="py-3.5 px-4 text-center w-16">석차</th>
+                            <th class="py-3.5 px-3 text-center w-24">선발 구분</th>
+                            <th class="py-3.5 px-3">기존 학반</th>
+                            <th class="py-3.5 px-3">이름</th>
+                            <th class="py-3.5 px-3 text-right text-indigo-700">1학기 등급</th>
+                            <th class="py-3.5 px-3 text-right text-indigo-700">2학기 등급</th>
+                            <th class="py-3.5 px-3 text-right font-extrabold text-indigo-900 bg-indigo-50/50">평균 등급 (환산)</th>
+                            <th class="py-3.5 px-3 text-right text-amber-700">3월 모의</th>
+                            <th class="py-3.5 px-3 text-right text-amber-700">6월 모의</th>
+                            <th class="py-3.5 px-3 text-right text-amber-700">9·10월 모의</th>
+                            <th class="py-3.5 px-3 text-right font-extrabold text-amber-800 bg-amber-50/50">모의 평균</th>
+                            <th class="py-3.5 px-4 text-right font-extrabold text-slate-900 bg-slate-100">종합 환산점수</th>
+                            <th class="py-3.5 px-3 text-center no-print">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ranking-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- 자바스크립트로 동적 렌더링 -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 데이터 없을 때 안내 -->
+            <div id="empty-state" class="hidden py-16 text-center px-4">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-100 text-slate-400 mb-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+                </div>
+                <h3 class="text-base font-bold text-slate-700">등록된 학생 성적 데이터가 없습니다</h3>
+                <p class="text-sm text-slate-500 mt-1 mb-4">상단의 [샘플 150명 생성] 버튼을 눌러 테스트하거나 엑셀 데이터를 붙여넣어 주세요.</p>
+                <button onclick="generateSampleData(150)" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition">
+                    2학년 샘플 성적 생성하기
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- 엑셀/CSV 일괄 입력 모달 -->
+    <div id="bulk-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                <h3 class="font-bold text-lg text-slate-800">엑셀 / CSV 성적 데이터 일괄 붙여넣기</h3>
+                <button onclick="closeBulkModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4">
+                <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3.5 text-xs text-indigo-900 space-y-1">
+                    <p class="font-bold">입력 형식 안내 (엑셀에서 복사 후 그대로 붙여넣기 가능):</p>
+                    <p>열 순서: <code class="bg-white px-1.5 py-0.5 rounded font-mono text-indigo-700">반, 번호, 이름, 1학기등급(1~5), 2학기등급(1~5), 3월모의, 6월모의, 9월모의, 10월모의</code></p>
+                    <p class="text-indigo-700">* 쉼표(,) 또는 탭(Tab)으로 구분되며, 내신은 5등급제(1.00~5.00), 모의고사는 100점 만점 기준입니다 (10월 모의 생략 가능).</p>
+                </div>
+                <textarea id="bulk-textarea" rows="10" placeholder="1, 1, 김민준, 1.25, 1.15, 95.0, 96.4, 97.1, 96.8&#10;1, 2, 이서연, 1.80, 1.65, 91.2, 90.8, 92.4, 93.0&#10;2, 15, 박도윤, 1.10, 1.05, 98.5, 99.0, 98.2, 98.8" class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+                <button onclick="closeBulkModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition">취소</button>
+                <button onclick="processBulkData()" class="px-5 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow">데이터 반영하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 확인용 커스텀 모달 (confirm 대체) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 mx-auto flex items-center justify-center font-bold text-xl">!</div>
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-800">확인</h3>
+            <p id="confirm-desc" class="text-sm text-slate-600">정말 진행하시겠습니까?</p>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">취소</button>
+                <button id="confirm-yes-btn" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm rounded-xl transition">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 전역 상태 및 데이터 관리
+        // ==========================================
+        let students = [];
+        let rankedStudents = [];
+        let currentTab = 'sejong'; // 'sejong' (상위 20명) 또는 'all' (전체)
+        const SEJONG_LIMIT = 20;
+
+        // 한국인 샘플 이름 생성용 데이터
+        const LAST_NAMES = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '전', '홍'];
+        const FIRST_NAMES = ['민준', '서연', '도윤', '서윤', '예준', '지우', '시우', '서현', '하준', '하은', '주원', '민서', '지호', '지유', '지후', '윤서', '준우', '채원', '준서', '수아', '현우', '지민', '건우', '지아', '우진', '다은', '선우', '은서', '연우', '소율'];
+
+        // 페이지 로드 시 초기화
+        window.onload = function () {
+            const saved = localStorage.getItem('sejong_grade2_5tier_data');
+            if (saved) {
+                try {
+                    students = JSON.parse(saved);
+                } catch (e) {
+                    students = [];
+                }
+            }
+            if (students.length === 0) {
+                generateSampleData(150, false);
+            } else {
+                updateClassFilter();
+                recalculateAndRender();
+            }
+        };
+
+        // 5등급제(1.00 ~ 5.00)를 100점 만점 점수로 선형 환산
+        // 1.00등급 = 100점, 2.00등급 = 90점, 3.00등급 = 80점, 4.00등급 = 70점, 5.00등급 = 60점
+        function convert5GradeToScore(grade) {
+            if (grade === null || grade === undefined || isNaN(grade)) return 0;
+            const clampedGrade = Math.min(5, Math.max(1, Number(grade)));
+            return 100 - (clampedGrade - 1) * 10;
+        }
+
+        // 알림 토스트 표시
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toast-icon');
+            const message = document.getElementById('toast-message');
+            
+            icon.textContent = isError ? '⚠' : '✔';
+            icon.className = isError ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold';
+            message.textContent = msg;
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 가중치 슬라이더 동기화 (합계 항상 100%)
+        function syncWeights(source) {
+            const naesinSlider = document.getElementById('naesin-weight');
+            const mockSlider = document.getElementById('mock-weight');
+            
+            if (source === 'naesin') {
+                mockSlider.value = 100 - parseInt(naesinSlider.value);
+            } else {
+                naesinSlider.value = 100 - parseInt(mockSlider.value);
+            }
+
+            document.getElementById('naesin-weight-val').textContent = naesinSlider.value;
+            document.getElementById('mock-weight-val').textContent = mockSlider.value;
+            
+            recalculateAndRender();
+        }
+
+        // 2학년 전교생 샘플 데이터 생성 (현실적인 정규분포 성적 모델링)
+        function generateSampleData(count = 150, notify = true) {
+            const generated = [];
+            const numClasses = 6; // 2학년 1반 ~ 6반
+            const perClass = Math.ceil(count / numClasses);
+            const usedNames = new Set();
+
+            for (let c = 1; c <= numClasses; c++) {
+                for (let n = 1; n <= perClass; n++) {
+                    if (generated.length >= count) break;
+
+                    // 중복 최소화 이름 생성
+                    let name = '';
+                    let attempts = 0;
+                    do {
+                        const ln = LAST_NAMES[Math.floor(Math.random() * LAST_NAMES.length)];
+                        const fn = FIRST_NAMES[Math.floor(Math.random() * FIRST_NAMES.length)];
+                        name = ln + fn;
+                        attempts++;
+                    } while (usedNames.has(name) && attempts < 20);
+                    usedNames.add(name);
+
+                    // 학생 기본 학업 역량 (1.00 ~ 5.00등급 및 100점 만점 기준 분포)
+                    const rand1 = Math.random();
+                    let baseGrade;
+                    if (rand1 > 0.85) {
+                        baseGrade = 1.00 + Math.random() * 0.55; // 최상위권 (1.00 ~ 1.55등급)
+                    } else if (rand1 > 0.5) {
+                        baseGrade = 1.55 + Math.random() * 1.15; // 중상위권 (1.55 ~ 2.70등급)
+                    } else {
+                        baseGrade = 2.70 + Math.random() * 2.10; // 중하위권 (2.70 ~ 4.80등급)
+                    }
+
+                    const clampGrade = (val) => Math.min(5, Math.max(1, Number(val.toFixed(2))));
+                    const clampMock = (val) => Math.min(100, Math.max(30, Number(val.toFixed(2))));
+
+                    // 내신 1, 2학기 등급 (5등급제)
+                    const naesin1 = clampGrade(baseGrade + (Math.random() * 0.36 - 0.18));
+                    const naesin2 = clampGrade(baseGrade + (Math.random() * 0.36 - 0.18));
+
+                    // 등급 역량에 대응하는 모의고사 점수 기준치
+                    const baseMockAbility = 100 - (baseGrade - 1) * 10;
+
+                    // 모의고사 3, 6, 9, 10월 점수
+                    const mock3 = clampMock(baseMockAbility + (Math.random() * 6 - 3));
+                    const mock6 = clampMock(baseMockAbility + (Math.random() * 6 - 3));
+                    const mock9 = clampMock(baseMockAbility + (Math.random() * 5 - 2.5));
+                    const mock10 = clampMock(baseMockAbility + (Math.random() * 5 - 2.5));
+
+                    generated.push({
+                        id: `${c}-${n}`,
+                        classNum: c,
+                        studentNum: n,
+                        name: name,
+                        naesin1,
+                        naesin2,
+                        mock3,
+                        mock6,
+                        mock9,
+                        mock10
+                    });
+                }
+            }
+
+            students = generated;
+            saveData();
+            updateClassFilter();
+            recalculateAndRender();
+            if (notify) showToast(`2학년 전교생 ${students.length}명의 1년 성적(5등급제) 샘플이 생성되었습니다.`);
+        }
+
+        // 로컬스토리지 저장
+        function saveData() {
+            try {
+                localStorage.setItem('sejong_grade2_5tier_data', JSON.stringify(students));
+            } catch (e) {
+                console.error('저장 실패:', e);
+            }
+        }
+
+        // 1년 성적 종합 계산 및 석차 산출 핵심 알고리즘
+        function recalculateAndRender() {
+            const naesinRatio = parseInt(document.getElementById('naesin-weight').value) / 100;
+            const mockRatio = parseInt(document.getElementById('mock-weight').value) / 100;
+            const tieBreaker = document.getElementById('tie-breaker').value;
+
+            // 각 학생별 평균 및 종합 점수 계산
+            const calculated = students.map(st => {
+                // 내신 평균 등급 (1학기, 2학기) 및 100점 환산 점수
+                const nGrades = [st.naesin1, st.naesin2].filter(v => typeof v === 'number' && !isNaN(v));
+                const naesinGradeAvg = nGrades.length > 0 ? nGrades.reduce((a, b) => a + b, 0) / nGrades.length : 5;
+                const naesinConverted = convert5GradeToScore(naesinGradeAvg);
+                // 모의고사 평균 (3, 6, 9, 10월 응시한 시험만 평균)
+                const m10Score = st.mock10 !== undefined ? st.mock10 : st.mock11;
+                const mScores = [st.mock3, st.mock6, st.mock9, m10Score].filter(v => typeof v === 'number' && !isNaN(v));
+                const mockAvg = mScores.length > 0 ? mScores.reduce((a, b) => a + b, 0) / mScores.length : 0;
+
+                // 9·10월 평균 표기용
+                const m910 = [st.mock9, m10Score].filter(v => typeof v === 'number' && !isNaN(v));
+                const mock910Avg = m910.length > 0 ? m910.reduce((a, b) => a + b, 0) / m910.length : null;
+
+                // 1년 종합 환산 점수 (내신 5등급제 환산점수 * 비율 + 모의고사 평균 * 비율)
+                const totalScore = (naesinConverted * naesinRatio) + (mockAvg * mockRatio);
+
+                return {
+                    ...st,
+                    naesinGradeAvg: Number(naesinGradeAvg.toFixed(2)),
+                    naesinConverted: Number(naesinConverted.toFixed(2)),
+                    mockAvg: Number(mockAvg.toFixed(2)),
+                    mock910Avg: mock910Avg !== null ? Number(mock910Avg.toFixed(2)) : null,
+                    totalScore: Number(totalScore.toFixed(3))
+                };
+            });
+
+            // 정렬 (종합 점수 내림차순 -> 동점자 기준 적용)
+            calculated.sort((a, b) => {
+                if (Math.abs(b.totalScore - a.totalScore) > 0.0001) {
+                    return b.totalScore - a.totalScore;
+                }
+                if (tieBreaker === 'naesin') return a.naesinGradeAvg - b.naesinGradeAvg; // 등급은 낮을수록 우수
+                if (tieBreaker === 'mock') return b.mockAvg - a.mockAvg;
+                return (a.naesin2 || 5) - (b.naesin2 || 5); // 2학기 등급이 낮을수록 우수
+            });
+
+            // 석차 및 세종반(상위 20위) 여부 부여
+            rankedStudents = calculated.map((st, idx) => ({
+                ...st,
+                rank: idx + 1,
+                isSejong: (idx + 1) <= SEJONG_LIMIT
+            }));
+
+            updateDashboardSummary(naesinRatio * 100, mockRatio * 100);
+            renderTable();
+        }
+
+        // 상단 요약 대시보드 업데이트
+        function updateDashboardSummary(nPct, mPct) {
+            const total = rankedStudents.length;
+            const sejongList = rankedStudents.filter(s => s.isSejong);
+            
+            document.getElementById('total-students').textContent = total;
+            document.getElementById('sejong-count').textContent = sejongList.length;
+            document.getElementById('print-subtitle').textContent = `반영비율: 내신 ${nPct}% + 모의고사 ${mPct}% (총 ${total}명 중 상위 20명 선발)`;
+
+            if (sejongList.length > 0) {
+                const lastSejong = sejongList[sejongList.length - 1];
+                const avgTotal = sejongList.reduce((acc, cur) => acc + cur.totalScore, 0) / sejongList.length;
+                
+                document.getElementById('cutoff-score').textContent = `${lastSejong.totalScore.toFixed(2)} 점 (${lastSejong.name})`;
+                document.getElementById('sejong-avg-score').textContent = `${avgTotal.toFixed(2)} 점`;
+            } else {
+                document.getElementById('cutoff-score').textContent = '- 점';
+                document.getElementById('sejong-avg-score').textContent = '- 점';
+            }
+
+            if (rankedStudents.length > SEJONG_LIMIT) {
+                const runner = rankedStudents[SEJONG_LIMIT];
+                document.getElementById('runner-up').textContent = `${runner.classNum}반 ${runner.name} (${runner.totalScore.toFixed(2)}점)`;
+            } else {
+                document.getElementById('runner-up').textContent = '해당 없음';
+            }
+        }
+
+        // 반 필터 드롭다운 갱신
+        function updateClassFilter() {
+            const select = document.getElementById('filter-class');
+            const currentVal = select.value;
+            const classes = [...new Set(students.map(s => s.classNum))].sort((a, b) => a - b);
+            
+            select.innerHTML = '<option value="all">전체 반 보기</option>';
+            classes.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = `2학년 ${c}반`;
+                select.appendChild(opt);
+            });
+            if (classes.map(String).includes(currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        // 탭 전환 ('sejong' vs 'all')
+        function switchTab(tab) {
+            currentTab = tab;
+            const tabSejong = document.getElementById('tab-sejong');
+            const tabAll = document.getElementById('tab-all');
+
+            if (tab === 'sejong') {
+                tabSejong.className = 'px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-indigo-900 shadow-sm flex items-center gap-1.5';
+                tabAll.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+            } else {
+                tabAll.className = 'px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-indigo-900 shadow-sm flex items-center gap-1.5';
+                tabSejong.className = 'px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900';
+            }
+            renderTable();
+        }
+
+        // 성적 테이블 렌더링
+        function renderTable() {
+            const tbody = document.getElementById('ranking-tbody');
+            const emptyState = document.getElementById('empty-state');
+            const classFilter = document.getElementById('filter-class').value;
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+
+            let filtered = rankedStudents;
+
+            if (currentTab === 'sejong') {
+                filtered = filtered.filter(s => s.isSejong);
+            }
+            if (classFilter !== 'all') {
+                filtered = filtered.filter(s => String(s.classNum) === classFilter);
+            }
+            if (searchQuery) {
+                filtered = filtered.filter(s => {
+                    const hakbun = `${s.classNum}${String(s.studentNum).padStart(2, '0')}`;
+                    return s.name.toLowerCase().includes(searchQuery) || 
+                           hakbun.includes(searchQuery) ||
+                           `${s.classNum}반`.includes(searchQuery);
+                });
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            
+            tbody.innerHTML = filtered.map(st => {
+                // 상위 1~3위 메달 표시 및 세종반 강조 스타일
+                let rankBadge = `<span class="font-bold text-slate-700">${st.rank}</span>`;
+                if (st.rank === 1) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-indigo-950 font-extrabold text-xs shadow-sm">1</span>`;
+                else if (st.rank === 2) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300 text-slate-900 font-extrabold text-xs">2</span>`;
+                else if (st.rank === 3) rankBadge = `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-600/80 text-white font-extrabold text-xs">3</span>`;
+                else if (st.isSejong) rankBadge = `<span class="font-bold text-indigo-700">${st.rank}</span>`;
+
+                const statusBadge = st.isSejong
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-900 text-amber-300 shadow-sm">👑 세종반</span>`
+                    : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500">일반반</span>`;
+
+                const rowBg = st.isSejong && currentTab === 'all' 
+                    ? 'bg-indigo-50/40 hover:bg-indigo-50/80' 
+                    : 'hover:bg-slate-50';
+
+                // 20위와 21위 경계선 표시
+                const borderBottom = (st.rank === SEJONG_LIMIT && currentTab === 'all') 
+                    ? 'border-b-2 border-indigo-400' 
+                    : '';
+
+                const fmtMock = (val) => (val !== null && val !== undefined && !isNaN(val)) ? Number(val).toFixed(1) : '-';
+                const fmtGrade = (val) => (val !== null && val !== undefined && !isNaN(val)) ? `${Number(val).toFixed(2)}등급` : '-';
+
+                return `
+                    <tr class="${rowBg} ${borderBottom} transition">
+                        <td class="py-3 px-4 text-center">${rankBadge}</td>
+                        <td class="py-3 px-3 text-center">${statusBadge}</td>
+                        <td class="py-3 px-3 text-slate-600 font-medium">${st.classNum}반 ${st.studentNum}번</td>
+                        <td class="py-3 px-3 font-bold text-slate-900">${st.name}</td>
+                        <td class="py-3 px-3 text-right text-slate-600">${fmtGrade(st.naesin1)}</td>
+                        <td class="py-3 px-3 text-right text-slate-600">${fmtGrade(st.naesin2)}</td>
+                        <td class="py-3 px-3 text-right font-bold text-indigo-700 bg-indigo-50/30">
+                            ${st.naesinGradeAvg.toFixed(2)}등급 <span class="text-xs font-normal text-indigo-500">(${st.naesinConverted.toFixed(1)}점)</span>
+                        </td>
+                        <td class="py-3 px-3 text-right text-slate-600">${fmtMock(st.mock3)}</td>
+                        <td class="py-3 px-3 text-right text-slate-600">${fmtMock(st.mock6)}</td>
+                        <td class="py-3 px-3 text-right text-slate-600">${fmtMock(st.mock910Avg)}</td>
+                        <td class="py-3 px-3 text-right font-bold text-amber-700 bg-amber-50/30">${st.mockAvg.toFixed(2)}</td>
+                        <td class="py-3 px-4 text-right font-extrabold text-base ${st.isSejong ? 'text-indigo-950 bg-amber-100/50' : 'text-slate-800 bg-slate-50'}">
+                            ${st.totalScore.toFixed(2)}
+                        </td>
+                        <td class="py-3 px-3 text-center no-print">
+                            <button onclick="deleteStudent('${st.id}')" class="text-slate-400 hover:text-rose-600 transition p-1" title="삭제">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 개별 학생 추가 폼 토글
+        function toggleAddForm() {
+            const container = document.getElementById('add-form-container');
+            const arrow = document.getElementById('add-form-arrow');
+            const isHidden = container.classList.contains('hidden');
+            if (isHidden) {
+                container.classList.remove('hidden');
+                arrow.textContent = '접기 ▲';
+            } else {
+                container.classList.add('hidden');
+                arrow.textContent = '펼치기 ▼';
+            }
+        }
+
+        // 개별 학생 저장/수정 처리
+        function handleAddStudent(e) {
+            e.preventDefault();
+            const classNum = parseInt(document.getElementById('in-class').value);
+            const studentNum = parseInt(document.getElementById('in-num').value);
+            const name = document.getElementById('in-name').value.trim();
+            const naesin1 = parseFloat(document.getElementById('in-naesin1').value);
+            const naesin2 = parseFloat(document.getElementById('in-naesin2').value);
+            
+            const m3Val = document.getElementById('in-mock3').value;
+            const m6Val = document.getElementById('in-mock6').value;
+            const m910Val = document.getElementById('in-mock910').value;
+
+            const mock3 = m3Val !== '' ? parseFloat(m3Val) : null;
+            const mock6 = m6Val !== '' ? parseFloat(m6Val) : null;
+            const mock9 = m910Val !== '' ? parseFloat(m910Val) : null;
+            const mock10 = m910Val !== '' ? parseFloat(m910Val) : null;
+
+            const id = `${classNum}-${studentNum}`;
+            const existingIdx = students.findIndex(s => s.id === id);
+
+            const studentObj = {
+                id, classNum, studentNum, name,
+                naesin1, naesin2, mock3, mock6, mock9, mock10
+            };
+
+            if (existingIdx >= 0) {
+                students[existingIdx] = studentObj;
+                showToast(`${classNum}반 ${studentNum}번 ${name} 학생 성적이 수정되었습니다.`);
+            } else {
+                students.push(studentObj);
+                showToast(`${classNum}반 ${studentNum}번 ${name} 학생이 추가되었습니다.`);
+            }
+
+            saveData();
+            updateClassFilter();
+            recalculateAndRender();
+            document.getElementById('student-form').reset();
+        }
+
+        // 학생 삭제
+        function deleteStudent(id) {
+            students = students.filter(s => s.id !== id);
+            saveData();
+            updateClassFilter();
+            recalculateAndRender();
+            showToast('학생 데이터가 삭제되었습니다.');
+        }
+
+        // 엑셀/CSV 일괄 모달 제어
+        function openBulkModal() {
+            document.getElementById('bulk-modal').classList.remove('hidden');
+        }
+        function closeBulkModal() {
+            document.getElementById('bulk-modal').classList.add('hidden');
+        }
+
+        // 일괄 데이터 파싱 및 반영
+        function processBulkData() {
+            const raw = document.getElementById('bulk-textarea').value.trim();
+            if (!raw) {
+                showToast('입력된 데이터가 없습니다.', true);
+                return;
+            }
+
+            const lines = raw.split(/\r?\n/);
+            let addedCount = 0;
+
+            lines.forEach(line => {
+                if (!line.trim()) return;
+                // 탭(엑셀 복사) 또는 쉼표(CSV) 분리
+                const cols = line.includes('\t') ? line.split('\t') : line.split(',');
+                if (cols.length < 5) return;
+
+                const classNum = parseInt(cols[0].trim());
+                const studentNum = parseInt(cols[1].trim());
+                const name = cols[2].trim();
+                const naesin1 = parseFloat(cols[3].trim());
+                const naesin2 = parseFloat(cols[4].trim());
+
+                if (isNaN(classNum) || isNaN(studentNum) || !name || isNaN(naesin1) || isNaN(naesin2)) return;
+
+                const parseOpt = (idx) => (cols[idx] && cols[idx].trim() !== '' && !isNaN(parseFloat(cols[idx]))) ? parseFloat(cols[idx].trim()) : null;
+
+                const mock3 = parseOpt(5);
+                const mock6 = parseOpt(6);
+                const mock9 = parseOpt(7);
+                const mock10 = parseOpt(8);
+
+                const id = `${classNum}-${studentNum}`;
+                const existingIdx = students.findIndex(s => s.id === id);
+                const obj = { id, classNum, studentNum, name, naesin1, naesin2, mock3, mock6, mock9, mock10 };
+
+                if (existingIdx >= 0) {
+                    students[existingIdx] = obj;
+                } else {
+                    students.push(obj);
+                }
+                addedCount++;
+            });
+
+            if (addedCount > 0) {
+                saveData();
+                updateClassFilter();
+                recalculateAndRender();
+                closeBulkModal();
+                document.getElementById('bulk-textarea').value = '';
+                showToast(`총 ${addedCount}명의 성적 데이터가 반영되었습니다.`);
+            } else {
+                showToast('유효한 성적 행을 찾지 못했습니다. 형식을 확인해주세요.', true);
+            }
+        }
+
+        // 전체 데이터 초기화 (커스텀 모달 사용)
+        function clearAllData() {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = '전체 성적 데이터 초기화';
+            document.getElementById('confirm-desc').textContent = '등록된 모든 2학년 성적 데이터를 삭제하시겠습니까?';
+            
+            const yesBtn = document.getElementById('confirm-yes-btn');
+            yesBtn.onclick = () => {
+                students = [];
+                saveData();
+                updateClassFilter();
+                recalculateAndRender();
+                closeConfirmModal();
+                showToast('모든 성적 데이터가 초기화되었습니다.');
+            };
+            modal.classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        // 세종반 명단 CSV 다운로드
+        function exportSejongCSV() {
+            const sejongList = rankedStudents.filter(s => s.isSejong);
+            if (sejongList.length === 0) {
+                showToast('다운로드할 세종반 선발 명단이 없습니다.', true);
+                return;
+            }
+
+            let csv = '\uFEFF석차,선발반,기존반,번호,이름,1학기등급,2학기등급,내신평균등급,내신환산점수,3월모의,6월모의,9_10월모의,모의평균,종합환산점수\n';
+            sejongList.forEach(s => {
+                csv += `${s.rank},세종반,${s.classNum}반,${s.studentNum}번,${s.name},${s.naesin1},${s.naesin2},${s.naesinGradeAvg},${s.naesinConverted},${s.mock3 ?? ''},${s.mock6 ?? ''},${s.mock910Avg ?? ''},${s.mockAvg},${s.totalScore.toFixed(2)}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `2학년_세종반_선발명단_상위20위.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('세종반 선발 명단(CSV) 파일이 다운로드되었습니다.');
+        }
+    </script>
+</body>
+</html>
